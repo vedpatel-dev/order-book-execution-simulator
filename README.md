@@ -1,8 +1,18 @@
 # Order Book Simulator
 
+**Live demo:** [https://order-book-execution-simulator.vercel.app](https://order-book-execution-simulator.vercel.app)
+
 **Ved Patel · Portfolio project** · [LinkedIn](https://www.linkedin.com/in/vedpatel-dev/) · [GitHub](https://github.com/vedpatel-dev)
 
 How does the cost of a large order change when you trade immediately, split it over time, or size each slice to the visible order book? This project answers that question with a reproducible simulation. It reuses Microbook's price-time priority matching engine and TWAP scheduler.
+
+## What I built
+
+- Synthetic market scenarios for steady liquidity, a liquidity shock, and a rising price.
+- A depth aware strategy that sizes each order based on the shares available in the order book.
+- Execution cost measured in basis points (bps), split into timing, spread, depth, fees, and unfilled shares.
+- A comparison of Immediate, TWAP, and depth aware strategies on the same simulated market paths.
+- A web dashboard with a CSV download of the results, plus tests for these features.
 
 ## Run on a new computer
 
