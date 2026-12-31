@@ -1,0 +1,87 @@
+<section class="panel trade" id="trade-simulator" aria-labelledby="trade-title">
+  <h2 id="trade-title">Test an order</h2>
+  <p class="subtle">Compare how many shares fill with a market order or a price limit.</p>
+  <div class="trade-layout">
+    <div>
+      {% if trade_error %}<p class="error" role="alert">{{ trade_error }}</p>{% endif %}
+      <form class="settings" method="get" action="{{ url_for('dashboard', _anchor='trade-simulator') }}">
+        {% for key, value in settings.items() %}
+        <input type="hidden" name="{{ key }}" value="{{ value }}">
+        {% endfor %}
+        <div class="pair">
+          <label>Trade side
+            <select name="trade_side">
+              <option value="BUY"{% if trade.trade_side == "BUY" %} selected{% endif %}>Buy</option>
+              <option value="SELL"{% if trade.trade_side == "SELL" %} selected{% endif %}>Sell</option>
+            </select>
+          </label>
+          <label>Trade shares
+            <input type="number" name="trade_shares" min="1" max="10000" value="{{ trade.trade_shares }}" required>
+          </label>
+        </div>
+        <label>Price limit
+          <select name="limit_offset">
+            {% for offset, label in limit_options.items() %}
+            <option value="{{ offset }}"{% if offset == trade.limit_offset %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Book step
+          <input type="number" name="trade_step" min="1" max="{{ steps }}" value="{{ trade.trade_step }}" required
+                 aria-describedby="step-help">
+        </label>
+        <p class="subtle" id="step-help">Step 1 to {{ steps }} on the experiment’s sample path.</p>
+        <button type="submit">Compare orders</button>
+      </form>
+    </div>
+    {% if comparison %}
+    <div>
+      <div class="quote-line">
+        <span>{{ scenarios[settings.scenario] }} · Seed {{ settings.seed }} · Step {{ trade.trade_step }}</span>
+        <span>Best price to sell <strong>{% if comparison.best_bid is not none %}${{ '%.2f'|format(comparison.best_bid) }}{% else %}None{% endif %}</strong></span>
+        <span>Best price to buy <strong>{% if comparison.best_ask is not none %}${{ '%.2f'|format(comparison.best_ask) }}{% else %}None{% endif %}</strong></span>
+      </div>
+      <div class="trade-cards">
+        {% for label, result in [('Market order', comparison.market), ('Limit order', comparison.limit)] %}
+        <article class="trade-card {{ 'market' if label == 'Market order' else 'limit' }}">
+          <h3>{{ label }}</h3>
+          <p class="trade-filled">{{ '{:,}'.format(result.filled) }} <span>of {{ '{:,}'.format(trade.trade_shares) }} filled</span></p>
+          <p class="subtle">
+            {{ '{:,}'.format(result.unfilled) }} unfilled ·
+            {% if result.average_price is not none %}Avg. ${{ '%.4f'|format(result.average_price) }} per share{% else %}No fills{% endif %}
+          </p>
+          <p class="subtle">
+            {% if label == 'Market order' %}Takes the best prices available
+            {% elif comparison.limit_price is not none %}
+              {{ 'Pay at most' if trade.trade_side == 'BUY' else 'Receive at least' }} ${{ '%.2f'|format(comparison.limit_price) }}
+            {% else %}No quote on the other side{% endif %}
+          </p>
+        </article>
+        {% endfor %}
+      </div>
+      {% if comparison.levels %}
+      <div class="scroll" tabindex="0" aria-label="Fills by price">
+        <table class="depth-table" aria-label="Fills by price">
+          <thead><tr>
+            <th scope="col">{{ 'Asking price' if trade.trade_side == 'BUY' else 'Bid price' }}</th>
+            <th scope="col">Available shares</th><th scope="col">Market fills</th><th scope="col">Limit fills</th>
+          </tr></thead>
+          <tbody>
+            {% set largest = comparison.levels|map(attribute='available')|max %}
+            {% for level in comparison.levels %}
+            <tr>
+              <th scope="row">${{ '%.2f'|format(level.price) }}</th>
+              <td><span class="depth-bar" aria-hidden="true"><span style="width:{{ 100 * level.available / largest }}%"></span></span>{{ level.available }}</td>
+              <td{% if level.market_filled %} class="market-fill"{% endif %}>{{ level.market_filled }}</td>
+              <td{% if level.limit_filled %} class="limit-fill"{% endif %}>{{ level.limit_filled }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      <p class="subtle">Each order starts with the same available shares. Any unfilled shares are canceled immediately.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>

@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest>=8,<10
+hypothesis>=6.100,<7
+gymnasium>=1,<2
+matplotlib>=3.7,<4

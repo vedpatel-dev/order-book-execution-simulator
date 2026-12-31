@@ -1,0 +1,131 @@
+<style>
+#start-guide,.coach button{width:auto;font:600 14px system-ui;border:0;border-radius:8px;background:#205695;color:white;padding:10px 15px;cursor:pointer}
+#start-guide:hover,.coach button:hover{background:#143f70}
+.coach{position:fixed;inset:auto 0 12px;z-index:30;margin:auto;box-sizing:border-box;width:min(480px,94vw);max-height:49vh;overflow:auto;padding:16px 20px;background:white;color:#183453;box-shadow:0 8px 36px #102f5650;border:1px solid #b7cce1;border-radius:16px;font:15px/1.45 system-ui}
+.coach h2{font-size:19px;margin:6px 0}
+.coach p{margin:5px 0 14px;color:#334e69}
+.coach div{display:flex;align-items:center;gap:8px}
+.coach small{margin-right:auto;color:#21588f;font-weight:700;letter-spacing:1px}
+.coach .quiet{background:#ecf3fb;color:#184678}
+.coach button:disabled{opacity:.45;cursor:default}
+.coach progress{flex:1;min-width:24px;height:7px;accent-color:#205695}
+.guide-focus{outline:3px solid #1974c2;outline-offset:-2px;background-color:#e9f4ff!important}
+@media(prefers-reduced-motion:no-preference){.guide-focus{animation:shine .6s ease-out}@keyframes shine{from{box-shadow:inset 0 0 0 8px #7cbeff80}}}
+</style>
+<dialog class="coach" aria-labelledby="guide-heading">
+<div><small id="guide-count"></small><button type="button" class="quiet" id="guide-exit">Exit ×</button></div>
+<section aria-live="polite"><h2 id="guide-heading"></h2><p id="guide-note"></p></section>
+<div><button type="button" class="quiet" id="guide-back">Back</button><progress aria-label="Tour progress"></progress><button type="button" id="guide-next">Next →</button></div>
+</dialog>
+<div id="guide-space"></div>
+<script>
+(() => {
+  const lessons = [
+  [
+    ".trade .pair",
+    "Choose a side and size",
+    "After the tour, try buying 720 shares. The first form tests one trade. The second form compares strategies over time."
+  ],
+  [
+    "select[name=limit_offset]",
+    "Set a price boundary",
+    "A buy limit caps what you pay. A sell limit sets the lowest price you accept. A tighter limit can leave more shares unfilled."
+  ],
+  [
+    ".trade button",
+    "Compare the same market",
+    "Compare orders runs both choices on the same snapshot. This tour reads your current results and leaves the inputs alone."
+  ],
+  [
+    ".trade-cards",
+    "Compare filled shares first",
+    "Find the filled quantity on each card. A better average price can hide an unfinished order. Even a market order can run out of displayed shares."
+  ],
+  [
+    ".depth-table thead",
+    "Trace each fill",
+    "Read across a price row. Compare the available quantity with the shares taken by each order. Both start with the full book."
+  ],
+  [
+    "select[name=scenario]",
+    "Change market conditions",
+    "Use this second form to test a full schedule. Keep the seed fixed when comparing runs. Paths controls how many simulated markets are averaged."
+  ],
+  [
+    "#strategy-experiment button",
+    "Run one shared experiment",
+    "Run experiment gives all three strategies the same paths. Immediate trades once. TWAP spreads the order across steps. Depth aware uses available size."
+  ],
+  [
+    ".plot",
+    "Read the fill curve",
+    "A higher line means more of the order has filled by that step. This chart shows one sample path. The table below averages many paths."
+  ],
+  [
+    ".results .scroll",
+    "Check the cost of speed",
+    "Compare fill percentage with shortfall. Lower shortfall is cheaper for the same completion level. Finish the tour and try changing only the number of shares."
+  ]
+];
+  const get = id => document.getElementById(id);
+  const panel = document.querySelector('.coach');
+  const start = get('start-guide');
+  const next = get('guide-next');
+  const back = get('guide-back');
+  const bar = panel.querySelector('progress');
+  const steps = lessons.filter(([selector]) => document.querySelector(selector));
+  if (!start || !steps.length) return;
+  start.hidden = false;
+  let position, target, originalY, sections;
+  function center() {
+    // Leave space below the highlighted item for the guide.
+    const height = panel.offsetHeight + 32;
+    get('guide-space').style.height = height + 'px';
+    const box = target.getBoundingClientRect();
+    const gap = Math.max(8, (innerHeight - height - box.height) / 2);
+    window.scrollBy({top:box.top - gap, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+  }
+  function show(index) {
+    if (index === steps.length) return closeGuide();
+    position = index;
+    target?.classList.remove('guide-focus');
+    const [selector,title,note] = steps[index];
+    target = document.querySelector(selector);
+    const section = target.closest('details');
+    if (section) section.open = true;
+    target.classList.add('guide-focus');
+    get('guide-count').textContent = 'STEP ' + (index+1) + ' OF ' + steps.length;
+    get('guide-heading').textContent = title;
+    get('guide-note').textContent = note;
+    bar.max = steps.length;
+    bar.value = index+1;
+    back.disabled = index === 0;
+    next.textContent = index === steps.length-1 ? 'Finish' : 'Next →';
+    next.focus({preventScroll:true});
+    center();
+  }
+  function closeGuide() {
+    target.classList.remove('guide-focus');
+    panel.close();
+    for (const [section,open] of sections) section.open = open;
+    get('guide-space').style.height = '0';
+    start.focus({preventScroll:true});
+    window.scrollTo(0,originalY);
+  }
+  start.onclick = () => {
+    originalY = scrollY;
+    sections = Array.from(document.querySelectorAll('main details'), d => [d,d.open]);
+    panel.showModal();
+    show(0);
+  };
+  next.onclick = () => show(position+1);
+  back.onclick = () => show(Math.max(0,position-1));
+  get('guide-exit').onclick = closeGuide;
+  panel.oncancel = event => { event.preventDefault(); closeGuide(); };
+  panel.onkeydown = event => {
+    if (event.key === 'ArrowRight') next.click();
+    if (event.key === 'ArrowLeft') back.click();
+  };
+  window.addEventListener('resize', () => { if (panel.open) center(); });
+})();
+</script>

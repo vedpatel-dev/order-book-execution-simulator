@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Book Simulator</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #18263a; --muted: #526176; --line: #dce4ee; --accent: #2458a6;
+    --market: #2458a6; --limit: #067369; --shock: #fbf0d9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f6f9; color: var(--ink); font: 15px/1.55 system-ui, sans-serif; }
+  header { background: #fff; border-bottom: 1px solid var(--line); }
+  .wrap { max-width: 1200px; padding: 0 32px; margin: auto; }
+  .headline { padding-top: 25px; padding-bottom: 25px; display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+  .page-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  .page-nav a { padding: 6px 10px; border-radius: 5px; text-decoration: none; white-space: nowrap; }
+  .page-nav a:hover { background: #eaf1fb; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: clamp(1.85rem, 4vw, 2.6rem); letter-spacing: -.045em; line-height: 1.15; }
+  h2 { font-size: 1.25rem; letter-spacing: -.02em; }
+  .headline p { margin-top: 6px; color: var(--muted); }
+  main.wrap { padding-top: 24px; padding-bottom: 45px; }
+  .layout { display: grid; grid-template-columns: 255px minmax(0, 1fr); gap: 18px; align-items: stretch; }
+  .panel { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 22px; box-shadow: 0 2px 6px #18263a0a; }
+  .settings { display: grid; gap: 11px; margin-top: 14px; }
+  label { display: grid; gap: 4px; font-size: .83rem; font-weight: 650; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  select, input, button { font: inherit; color: var(--ink); width: 100%; }
+  select, input { border: 1px solid #b6c3d2; border-radius: 6px; padding: 7px 9px; background: white; min-width: 0; }
+  button { border: 0; background: var(--accent); color: white; border-radius: 6px; font-weight: 650; padding: 9px; cursor: pointer; }
+  button:hover { background: #1d4684; }
+  :focus-visible { outline: 3px solid #3b6eb8; outline-offset: 3px; }
+  .subtle { color: var(--muted); font-size: .87rem; }
+  .plot { display: block; width: 100%; height: auto; margin: 17px 0 9px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 21px; list-style: none; padding: 0; margin: 0 0 0 9%; font-size: .87rem; }
+  .line-key { display: inline-block; width: 20px; border-top: 3px solid var(--strategy); margin-right: 6px; vertical-align: .2em; }
+  .line-key.dashed { border-top-style: dashed; }
+  .shock-key { display: inline-block; width: 16px; height: 10px; margin-right: 6px; background: var(--shock); border: 1px solid #c49d65; }
+  .dot { display: inline-block; background: var(--strategy); width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .results { margin-top: 18px; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  a { color: var(--accent); font-weight: 650; }
+  .scroll { overflow-x: auto; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  td, th { border-bottom: 1px solid var(--line); padding: 10px 9px; text-align: right; white-space: nowrap; }
+  th:first-child { text-align: left; }
+  thead th { color: var(--muted); font-size: .78rem; font-weight: 650; }
+  tbody th { font-weight: 650; }
+  .number { font-weight: 700; }
+  .trade { margin-bottom: 18px; }
+  .trade-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; margin-top: 16px; }
+  .trade .settings { margin-top: 0; }
+  .trade .error { margin: 0 0 12px; }
+  .quote-line { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .85rem; color: var(--muted); }
+  .quote-line strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .trade-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .trade-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 13px; background: #f6f8fc; border-top: 3px solid var(--order-color); }
+  .trade-card.market { --order-color: var(--market); }
+  .trade-card.limit { --order-color: var(--limit); }
+  .trade-card h3 { margin: 0; font-size: .88rem; }
+  .trade-filled { font-size: 1.5rem; font-weight: 750; letter-spacing: -.035em; }
+  .trade-filled span { font-size: .85rem; font-weight: 500; letter-spacing: normal; }
+  .depth-table td, .depth-table th { padding-top: 6px; padding-bottom: 6px; }
+  .depth-bar { display: inline-block; width: min(9vw, 70px); height: 6px; margin-right: 8px; vertical-align: 2px; }
+  .depth-bar span { display: block; height: 100%; border-radius: 5px; background: #a7bad3; }
+  .market-fill { color: var(--market); font-weight: 700; }
+  .limit-fill { color: var(--limit); font-weight: 700; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; font-weight: 650; }
+  details p { margin-top: 8px; }
+  .error { margin-top: 14px; color: #9d2630; }
+  @media (max-width: 760px) {
+    .wrap { padding-left: 16px; padding-right: 16px; }
+    .headline { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .page-nav { margin-left: -10px; }
+    .layout, .trade-layout { grid-template-columns: 1fr; }
+    .trade-layout { gap: 16px; }
+    .panel { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<style>
+.vp-top{background:white;border-bottom:1px solid #e2e8f0;color:#192940;font:600 14px system-ui}
+.vp-content{display:flex;align-items:center;gap:10px;max-width:1136px;padding:5px 4%;box-sizing:content-box;margin:auto}
+.vp-mark{background:#2458a6;color:white;font-size:12px;letter-spacing:.3px;border-radius:8px;padding:7px}
+.vp-top a{display:flex;align-items:center;gap:7px;color:#334862;text-decoration:none;font-size:13px;padding:9px;border-radius:7px}
+.vp-top a:first-of-type{margin-left:auto}
+.vp-top a:hover,.vp-top a:focus-visible{background:#eef3fa;text-decoration:underline}
+@media(max-width:430px){.vp-top a span{display:none}.vp-top a{padding:10px}}
+</style>
+<div class="vp-top"><div class="vp-content"><span class="vp-mark">VP</span>Ved Patel<a href="https://www.linkedin.com/in/vedpatel-dev/" aria-label="Ved Patel on LinkedIn" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="#0a66c2"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125zM7.119 20.452H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0z"/></svg><span>LinkedIn</span></a><a href="https://github.com/vedpatel-dev" aria-label="Ved Patel on GitHub" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="#181b22"><path d="M12 .297C5.37.297 0 5.67 0 12.297c0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.386-1.333-1.755-1.333-1.755-1.089-.744.084-.729.084-.729 1.205.084 1.839 1.236 1.839 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.418-1.305.762-1.605-2.665-.3-5.466-1.332-5.466-5.931 0-1.31.465-2.382 1.235-3.222-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23a11.51 11.51 0 016 0c2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.912 1.23 3.222 0 4.612-2.805 5.625-5.475 5.92.435.372.81 1.103.81 2.222 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297 24 5.67 18.627.297 12 .297z"/></svg><span>GitHub</span></a></div></div>
+<header>
+  <div class="wrap headline">
+    <div>
+      <h1>Order Book Simulator</h1>
+      <p>Try a buy or sell order, then compare three ways to execute it.</p>
+    </div>
+    {% if rows %}
+    <nav class="page-nav" aria-label="Simulator sections">
+      <a href="#trade-simulator">Test an order</a>
+      <a href="#strategy-experiment">Compare strategies</a>
+    <button hidden type="button" id="start-guide" aria-haspopup="dialog">▷ Take a tour</button></nav>
+    {% endif %}
+  </div>
+</header>
+<main class="wrap">
+  {% if trade %}{% include "trade_demo.html" %}{% endif %}
+  <div class="layout" id="strategy-experiment">
+    <section class="panel">
+      <h2>Strategy experiment</h2>
+      {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+      <form class="settings" method="get" action="{{ url_for('dashboard', _anchor='strategy-experiment') }}">
+        {% if trade %}
+        {% for key, value in trade.items() %}
+        <input type="hidden" name="{{ key }}" value="{{ value }}">
+        {% endfor %}
+        {% endif %}
+        <label>Market scenario
+          <select name="scenario">
+            {% for value, name in scenarios.items() %}
+            <option value="{{ value }}"{% if value == settings.scenario %} selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="pair">
+          <label>Order side<select name="side">
+            <option value="BUY"{% if settings.side == "BUY" %} selected{% endif %}>Buy</option>
+            <option value="SELL"{% if settings.side == "SELL" %} selected{% endif %}>Sell</option>
+          </select></label>
+          <label>Shares<input type="number" name="shares" min="1" max="10000" value="{{ settings.shares }}" required></label>
+        </div>
+        <div class="pair">
+          <label>Paths<input type="number" name="paths" min="30" max="400" value="{{ settings.paths }}" required></label>
+          <label>Seed<input type="number" name="seed" min="0" max="4294967295" value="{{ settings.seed }}" required></label>
+        </div>
+        <button type="submit">Run experiment</button>
+      </form>
+    </section>
+    {% if rows %}
+    <section class="panel">
+      <h2>How fast does each strategy fill?</h2>
+      <p class="subtle">{{ scenarios[settings.scenario] }} · Sample path {{ settings.seed }} · {{ "{:,}".format(settings.shares) }} shares</p>
+      <svg class="plot" viewBox="0 0 700 237" role="img" aria-labelledby="chart-title chart-description">
+        <title id="chart-title">Percent of the order filled by step</title>
+        <desc id="chart-description">Three lines show cumulative fills as a percent of the requested shares. The summary table gives fill rates across all paths.{% if shock_band %} The shaded area marks the liquidity shock.{% endif %}</desc>
+        {% if shock_band %}
+          <rect x="{{ shock_band[0] }}" y="24" width="{{ shock_band[1] }}" height="176" fill="var(--shock)"/>
+        {% endif %}
+        {% for y, label in [(24, '100%'), (68, '75%'), (112, '50%'), (156, '25%'), (200, '0%')] %}
+          <line x1="64" y1="{{ y }}" x2="668" y2="{{ y }}" stroke="var(--line)"/>
+          <text x="53" y="{{ y + 4 }}" text-anchor="end" font-size="13" fill="var(--muted)">{{ label }}</text>
+        {% endfor %}
+        {% for x, label in [(64, '1'), (195.3, '6'), (352.9, '12'), (510.4, '18'), (668, '24')] %}
+          <text x="{{ x }}" y="221" text-anchor="middle" font-size="13" fill="var(--muted)">{{ label }}</text>
+        {% endfor %}
+        <text x="366" y="237" text-anchor="middle" font-size="11" fill="var(--muted)">Decision step</text>
+        {% for row in rows %}
+          <polyline points="{{ row.points }}" fill="none" stroke="{{ row.color }}" stroke-width="2.5"
+                    stroke-linejoin="round"{% if row.name == 'Depth aware' %} stroke-dasharray="6 4"{% endif %}/>
+        {% endfor %}
+      </svg>
+      <ul class="legend">
+        {% for row in rows %}
+          <li><span class="line-key{% if row.name == 'Depth aware' %} dashed{% endif %}" style="--strategy:{{ row.color }}"></span>{{ row.name }}</li>
+        {% endfor %}
+        {% if shock_band %}<li><span class="shock-key"></span>Liquidity shock</li>{% endif %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+  {% if rows %}
+  <section class="panel results">
+    <div class="section-head">
+      <div><h2>Execution costs</h2><p class="subtle">Mean across {{ settings.paths }} shared paths. Lower shortfall is better. Pair it with fill rate.</p></div>
+      <a href="{{ url_for('download_csv', **settings) }}">Download results CSV</a>
+    </div>
+    <div class="scroll" tabindex="0" aria-label="Execution cost table">
+      <table aria-label="Mean fill rate, cost breakdown and paired difference">
+        <thead><tr>
+          <th scope="col">Schedule</th><th scope="col">Fill rate</th><th scope="col">Shortfall</th>
+          <th scope="col">Timing</th><th scope="col">Spread</th><th scope="col">Depth</th>
+          <th scope="col">Fees</th><th scope="col">Unfilled</th><th scope="col">vs TWAP (95% CI)</th>
+        </tr></thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <th scope="row"><span class="dot" style="--strategy:{{ row.color }}"></span>{{ row.name }}</th>
+            <td>{{ "%.1f"|format(row.fill) }}%</td><td class="number">{{ "%.2f"|format(row.cost) }}</td>
+            {% for cost in row.components %}<td>{{ "%.2f"|format(cost) }}</td>{% endfor %}
+            <td>{% if row.name == "TWAP" %}Baseline{% else %}
+              {{ "%+.2f"|format(row.interval[0]) }} [{{ "%+.2f"|format(row.interval[1]) }}, {{ "%+.2f"|format(row.interval[2]) }}]
+            {% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="subtle">Costs are in basis points of the full order value at arrival.</p>
+    <details>
+      <summary>How to read the results</summary>
+      <p><strong>Immediate</strong> trades once at arrival. <strong>TWAP</strong> spreads the remaining shares evenly over the remaining steps. <strong>Depth aware</strong> sizes orders from the nearest two price levels. Both schedules send all remaining shares at the deadline.</p>
+      <p><strong>Timing</strong> measures how the midpoint moved before each fill. <strong>Spread</strong> and <strong>depth</strong> measure the cost of crossing to the best quote and then reaching deeper prices. <strong>Unfilled</strong> values missed shares at the last midpoint and can be negative.</p>
+      <p>Each path is synthetic. The book refreshes at every step, and trades do not change future prices. The confidence interval describes uncertainty in the simulated mean cost difference.</p>
+    </details>
+  </section>
+  {% endif %}
+</main>
+{% include 'guide.html' %}
+</body>
+</html>
